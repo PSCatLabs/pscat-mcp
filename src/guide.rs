@@ -82,7 +82,7 @@ const PLUGIN_TOOLS: &[&str] = &[
 ];
 
 /// Arguments of the plugin's `render_postscript` that this server's may lack.
-const PLUGIN_RENDER_ARGUMENTS: &[&str] = &["out_path", "bands", "bbox", "gpu_preview"];
+const PLUGIN_RENDER_ARGUMENTS: &[&str] = &["out_path", "bands", "bbox", "gpu_preview", "svg_text"];
 
 /// Lines of the note for one file only, keyed by path under `guide/skills`.
 /// A test checks that every key is a vendored file.
@@ -105,10 +105,15 @@ const FILE_NOTES: &[(&str, &str)] = &[
          no `source` or `brief`, and with no arguments it returns an index of the kinds.",
     ),
     (
-        "pscat/references/extensions.md",
+        "psart/SKILL.md",
         "Here `describe_art_capabilities` takes `kind` (names with one-line descriptions, \
          a page at a time with `offset` and `limit`) and `names` (up to 20, in full); it has \
          no `source` or `brief`, and with no arguments it returns an index of the kinds.",
+    ),
+    (
+        "psart/SKILL.md",
+        "`review_sheet` here has no `sweep`, `captions`, `values`, `mat` or `cols`: give one \
+         entry per seed or value instead.",
     ),
     (
         "pscat/references/sheets.md",
@@ -934,7 +939,7 @@ mod tests {
         assert!(n.contains("`review_sheet`"));
         assert!(n.contains("`start_render`"));
         assert!(!n.contains("`render_postscript` are not"));
-        assert!(n.contains("no `out_path`, `bbox` or `gpu_preview` argument"));
+        assert!(n.contains("no `out_path`, `bbox`, `gpu_preview` or `svg_text` argument"));
         assert!(!n.contains("`pscat chalk` is"));
         assert_eq!(either(&["a", "b", "c"]), "`a`, `b` or `c`");
         assert_eq!(either(&["a"]), "`a`");
