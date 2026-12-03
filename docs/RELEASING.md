@@ -35,7 +35,11 @@ There is deliberately no build argument or environment variable that overrides t
 
    The workflow runs `cargo test --all --locked`, commits `Cargo.toml`, `Cargo.lock` and `guide/` (with `git add -A`, so new and removed guide files are included), pushes `bump/pscat-<tag>[-release-<version>]` and opens the pull request as `github-actions[bot]`.
 
-   **Approve the checks.** GitHub holds the workflows of a pull request opened by a workflow. Open the pull request and approve the workflows awaiting approval, using the banner and button near the merge box. The five required checks then run: fmt + clippy, tests on Linux and macOS, MSRV, and the amd64 image with the smoke test.
+   **Auto-merge with the bump GitHub App.** When the repository variable `BUMP_APP_CLIENT_ID` and the secret `BUMP_APP_PRIVATE_KEY` are set, the workflow pushes the branch and opens the pull request as that App and turns on auto-merge (squash). The checks then run without approval, and the pull request merges itself once the five required checks pass. Because the App makes the merge, the push to `main` runs **Container image**, which publishes `pscat-<version>`. A merge made with `GITHUB_TOKEN` would start no workflow. To hold a bump, run `gh pr merge --disable-auto <N>`. Scheduled runs follow pre-release tags too, so an `-rc.N` bump also merges itself.
+
+   The App needs these repository permissions: Contents read and write, Pull requests read and write (Metadata read is automatic). It is installed on this repository only. "Allow auto-merge" must be on in the repository's Settings → General.
+
+   **Without the App: approve the checks.** GitHub holds the workflows of a pull request opened by a workflow. Open the pull request and approve the workflows awaiting approval, using the banner and button near the merge box. The five required checks then run: fmt + clippy, tests on Linux and macOS, MSRV, and the amd64 image with the smoke test.
 
    The same setting also lets workflows *approve* pull requests. That is harmless while `main` requires no approving reviews. If you ever require one, a workflow could satisfy it, so revisit the setting then.
 
