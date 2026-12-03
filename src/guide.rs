@@ -17,13 +17,22 @@
 //!   arguments this server does not (`out_path`, render jobs where async jobs
 //!   are off, ...). PSCat's
 //!   text is never rewritten. Instead `resources/read` returns a short note
-//!   written by this server, then PSCat's text byte for byte. The note says
+//!   written by this server, then PSCat's text byte for byte (cut short only
+//!   past `PSCAT_MCP_MAX_GUIDE_BYTES`, see "Size"). The note says
 //!   where the text came from (tag, commit, path, copyright, licence) and
 //!   what differs here; the tool lists in it are computed from the running
 //!   server's own tools, so they stay true as tools are added.
 //! * **Prompts.** A few prompts (`diagram`, `generative_art`, `chart`), each
 //!   a short task written by this server followed by one guide document as
 //!   served (note and text).
+//! * **Size.** A served document (note and text) is at most
+//!   `max_guide_bytes` long (`PSCAT_MCP_MAX_GUIDE_BYTES`, default
+//!   [`MAX_GUIDE_BYTES`]). A longer one is cut at a line, an open code fence
+//!   is closed, and a notice links to the full file at the pinned commit. The
+//!   default is a ceiling against a runaway file, not a client limit; at the
+//!   default, `tests/guide.rs` fails if any vendored document is cut, so a
+//!   PSCat bump cannot ship a cut guide unnoticed. Operators whose client
+//!   cuts long replies can lower it.
 
 use std::fmt::Write as _;
 use std::sync::OnceLock;
@@ -49,6 +58,14 @@ pub const MIME_TYPE: &str = "text/markdown";
 /// (`PSCAT_MCP_MAX_PROMPT_ARGUMENT_BYTES`).
 pub const MAX_PROMPT_ARGUMENT_BYTES: usize = 8192;
 
+/// Default longest served guide document, in bytes
+/// (`PSCAT_MCP_MAX_GUIDE_BYTES`).
+pub const MAX_GUIDE_BYTES: usize = 128 * 1024;
+
+/// Smallest `max_guide_bytes` the server accepts: room for the note, a cut
+/// notice and some of PSCat's text.
+pub const MIN_GUIDE_BYTES: usize = 8192;
+
 /// The tools of the PSCat plugin's own MCP server (`pscat-mcp`, the one the
 /// vendored text describes), to say which of them this server lacks.
 const PLUGIN_TOOLS: &[&str] = &[
@@ -65,7 +82,7 @@ const PLUGIN_TOOLS: &[&str] = &[
 ];
 
 /// Arguments of the plugin's `render_postscript` that this server's may lack.
-const PLUGIN_RENDER_ARGUMENTS: &[&str] = &["out_path", "bands", "bbox", "gpu_preview"];
+const PLUGIN_RENDER_ARGUMENTS: &[&str] = &["out_path", "bands", "bbox", "gpu_preview", "svg_text"];
 
 /// Lines of the note for one file only, keyed by path under `guide/skills`.
 /// A test checks that every key is a vendored file.
@@ -78,7 +95,30 @@ const FILE_NOTES: &[(&str, &str)] = &[
     (
         "pscat/references/handwriting-chalk.md",
         "A TeX command outside mathkit's subset makes `chalkboard_math` fail with \
-         `postscript_error`, and `error.input.code` and `error.input.token` name it.",
+         `postscript_error`, and `error.input.code` and `error.input.token` name it. \
+         `chalkboard_math` has no `hand` argument here.",
+    ),
+    (
+        "pscat/SKILL.md",
+        "Here `describe_art_capabilities` takes `kind` (names with one-line descriptions, \
+         a page at a time with `offset` and `limit`) and `names` (up to 20, in full); it has \
+         no `source` or `brief`, and with no arguments it returns an index of the kinds.",
+    ),
+    (
+        "psart/SKILL.md",
+        "Here `describe_art_capabilities` takes `kind` (names with one-line descriptions, \
+         a page at a time with `offset` and `limit`) and `names` (up to 20, in full); it has \
+         no `source` or `brief`, and with no arguments it returns an index of the kinds.",
+    ),
+    (
+        "psart/SKILL.md",
+        "`review_sheet` here has no `sweep`, `captions`, `values`, `mat` or `cols`: give one \
+         entry per seed or value instead.",
+    ),
+    (
+        "pscat/references/sheets.md",
+        "`review_sheet` here has no `sweep`, `captions`, `values`, `mat` or `cols`: give one \
+         entry per seed or value instead.",
     ),
     (
         "psart/SKILL.md",
@@ -155,6 +195,8 @@ pub struct ServerFacts {
     pub job_timeout_ms: Option<u64>,
     /// Longest value of one prompt argument, in bytes.
     pub max_prompt_argument_bytes: usize,
+    /// Longest served guide document, in bytes (note and text).
+    pub max_guide_bytes: usize,
     /// Which font-pack faces are reachable (see [`PackFaces`]).
     pub pack_faces: PackFaces,
     /// How long artifact links work, in seconds, when the operator turned
@@ -176,8 +218,10 @@ impl ServerFacts {
 struct Doc {
     path: &'static str,
     title: String,
-    /// The note, then PSCat's text.
+    /// The note, then PSCat's text (cut past `max_guide_bytes`).
     served: String,
+    /// Whether `served` was cut.
+    cut: bool,
 }
 
 /// The guide resources and prompts, built once per server.
@@ -264,10 +308,15 @@ impl Guide {
     pub fn new(facts: &ServerFacts) -> Self {
         let docs = files()
             .iter()
-            .map(|(path, text)| Doc {
-                path,
-                title: title_of(path, text),
-                served: format!("{}{text}", note(path, facts)),
+            .map(|(path, text)| {
+                let note = note(path, facts);
+                let (served, cut) = fit(path, &note, text, facts.max_guide_bytes);
+                Doc {
+                    path,
+                    title: title_of(path, text),
+                    served,
+                    cut,
+                }
             })
             .collect();
         Guide {
@@ -312,6 +361,11 @@ impl Guide {
         Ok(ReadResourceResult::new(vec![
             ResourceContents::text(doc.served.clone(), uri.to_string()).with_mime_type(MIME_TYPE),
         ]))
+    }
+
+    /// Paths of the documents cut to fit `max_guide_bytes`.
+    pub fn cut(&self) -> Vec<&'static str> {
+        self.docs.iter().filter(|d| d.cut).map(|d| d.path).collect()
     }
 
     /// The served text of the document at `path` (under `guide/skills`).
@@ -372,6 +426,39 @@ impl Guide {
                 .with_description(def.title),
         )
     }
+}
+
+/// The note then `text`, cut to at most `max` bytes when longer: at a line
+/// end, with an open code fence closed and a notice linking to the full file.
+/// Returns the served text and whether it was cut.
+fn fit(path: &str, note: &str, text: &str, max: usize) -> (String, bool) {
+    if note.len() + text.len() <= max {
+        return (format!("{note}{text}"), false);
+    }
+    let src = source();
+    let notice = format!(
+        "\n---\n\n> **Cut by pscat-mcp** at {max} bytes (`PSCAT_MCP_MAX_GUIDE_BYTES`). \
+         The whole file is {}/blob/{}/{}/{path}\n",
+        src.repository, src.commit, src.path
+    );
+    const FENCE_CLOSE: &str = "```\n";
+    let budget = max.saturating_sub(note.len() + notice.len() + FENCE_CLOSE.len());
+    // `\n` is ASCII, so cutting after one keeps UTF-8 whole.
+    let end = text.as_bytes()[..budget.min(text.len())]
+        .iter()
+        .rposition(|&b| b == b'\n')
+        .map_or(0, |i| i + 1);
+    let kept = &text[..end];
+    let mut out = format!("{note}{kept}");
+    let fences = kept
+        .lines()
+        .filter(|l| l.trim_start().starts_with("```"))
+        .count();
+    if fences % 2 == 1 {
+        out.push_str(FENCE_CLOSE);
+    }
+    out.push_str(&notice);
+    (out, true)
 }
 
 /// The URI of the document at `path` (under `guide/skills`).
@@ -769,6 +856,7 @@ mod tests {
             render_timeout_ms: 20_000,
             job_timeout_ms: None,
             max_prompt_argument_bytes: MAX_PROMPT_ARGUMENT_BYTES,
+            max_guide_bytes: MAX_GUIDE_BYTES,
             pack_faces: PackFaces::NotConfigured,
             artifact_links_ttl_secs: None,
             artifact_links_signed: false,
@@ -851,12 +939,60 @@ mod tests {
         assert!(n.contains("`review_sheet`"));
         assert!(n.contains("`start_render`"));
         assert!(!n.contains("`render_postscript` are not"));
-        assert!(n.contains("no `out_path`, `bbox` or `gpu_preview` argument"));
+        assert!(n.contains("no `out_path`, `bbox`, `gpu_preview` or `svg_text` argument"));
         assert!(!n.contains("`pscat chalk` is"));
         assert_eq!(either(&["a", "b", "c"]), "`a`, `b` or `c`");
         assert_eq!(either(&["a"]), "`a`");
         assert!(!n.contains("`bands`, "));
         assert!(n.contains("20 s"));
+    }
+
+    #[test]
+    fn nothing_is_cut_at_the_default_size() {
+        assert!(Guide::new(&facts()).cut().is_empty());
+    }
+
+    #[test]
+    fn a_long_document_is_cut_at_a_line_with_a_link() {
+        let max = MIN_GUIDE_BYTES;
+        let guide = Guide::new(&ServerFacts {
+            max_guide_bytes: max,
+            ..facts()
+        });
+        let cut = guide.cut();
+        assert!(cut.contains(&"pscat/SKILL.md"), "{cut:?}");
+        for (path, text) in files() {
+            let served = guide.served(path).unwrap();
+            assert!(served.len() <= max, "{path} is {} bytes", served.len());
+            if !cut.contains(path) {
+                assert!(served.ends_with(text), "{path}");
+                continue;
+            }
+            let src = source();
+            let link = format!(
+                "{}/blob/{}/{}/{path}\n",
+                src.repository, src.commit, src.path
+            );
+            assert!(served.ends_with(&link), "{path}");
+            let body = served
+                .split("\n---\n\n> **Cut by pscat-mcp**")
+                .next()
+                .unwrap();
+            let fences = body
+                .lines()
+                .filter(|l| l.trim_start().starts_with("```"))
+                .count();
+            assert_eq!(fences % 2, 0, "{path} leaves a code fence open");
+        }
+    }
+
+    #[test]
+    fn fit_closes_an_open_fence() {
+        let text = format!("intro\n```postscript\n{}```\nafter\n", "x\n".repeat(5000));
+        let (served, cut) = fit("pscat/SKILL.md", "note\n", &text, 4096);
+        assert!(cut);
+        assert!(served.len() <= 4096, "{}", served.len());
+        assert!(served.contains("x\n```\n\n---\n"), "{served}");
     }
 
     #[test]

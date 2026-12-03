@@ -82,6 +82,14 @@ pub struct LimitsConfig {
     )]
     pub max_prompt_argument_bytes: usize,
 
+    /// Longest guide document this server serves (`resources/read` of a
+    /// `pscat://guide/` document, and the document a guide prompt carries),
+    /// in bytes of served text: the server's note plus PSCat's text. A longer
+    /// document is cut at a line and ends with a link to the full file at the
+    /// pinned PSCat commit. Lower it for a client that cuts long replies.
+    #[arg(long, env = "PSCAT_MCP_MAX_GUIDE_BYTES", default_value_t = crate::guide::MAX_GUIDE_BYTES)]
+    pub max_guide_bytes: usize,
+
     /// Wall-clock deadline for one render, in milliseconds. The worker
     /// process is killed (SIGKILL) when it passes; PSCat's own time limit is
     /// set a little below it so most runaways stop cleanly first.
@@ -198,6 +206,7 @@ impl Default for LimitsConfig {
             max_latex_bytes: 4096,
             max_handwrite_bytes: 64 * 1024,
             max_prompt_argument_bytes: 8192,
+            max_guide_bytes: crate::guide::MAX_GUIDE_BYTES,
             render_timeout_ms: 20_000,
             interp_time_limit_ms: None,
             max_steps: 5_000_000_000,
@@ -373,6 +382,12 @@ impl LimitsConfig {
         }
         if self.max_prompt_argument_bytes == 0 {
             return Err("max-prompt-argument-bytes must be positive".into());
+        }
+        if self.max_guide_bytes < crate::guide::MIN_GUIDE_BYTES {
+            return Err(format!(
+                "max-guide-bytes must be at least {} (room for the server's note and a cut notice)",
+                crate::guide::MIN_GUIDE_BYTES
+            ));
         }
         if self.render_timeout_ms == 0 {
             return Err("render-timeout-ms must be positive".into());
@@ -1312,6 +1327,21 @@ mod tests {
         })
         .unwrap_err();
         assert!(e.contains("job-results-budget-bytes"), "{e}");
+    }
+
+    #[test]
+    fn the_guide_size_has_a_floor() {
+        assert!(LimitsConfig::default().check().is_ok());
+        let low = LimitsConfig {
+            max_guide_bytes: crate::guide::MIN_GUIDE_BYTES - 1,
+            ..LimitsConfig::default()
+        };
+        assert!(low.check().unwrap_err().contains("max-guide-bytes"));
+        let floor = LimitsConfig {
+            max_guide_bytes: crate::guide::MIN_GUIDE_BYTES,
+            ..LimitsConfig::default()
+        };
+        assert!(floor.check().is_ok());
     }
 
     #[test]
