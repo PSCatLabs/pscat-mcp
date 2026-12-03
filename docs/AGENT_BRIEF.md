@@ -80,7 +80,9 @@ Don't use a newer local clone of PSCat.
 
 * **Keep every tool response small enough for an agent's context**,
   about 24 KB at most, counting `content` and `structuredContent` alike.
-  Put large data behind optional filter or pagination arguments.
+  Put large data behind optional filter or pagination arguments. This is
+  for tool results; guide resources and prompts have their own limit,
+  `PSCAT_MCP_MAX_GUIDE_BYTES` (`src/guide.rs`).
 * **Text and `structuredContent` carry the same information.** Claude
   Code gives the model a tool's `structuredContent` JSON *instead of* its
   text, while image blocks still go through separately. So
