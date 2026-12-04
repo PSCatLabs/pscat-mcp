@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/PSCatLabs/pscat",
-  "tag": "v0.7.1",
-  "version": "0.7.1",
-  "commit": "f793942bba56e4f6cca5a377a496ad160d6f9c28",
+  "tag": "v0.8.0-rc.1",
+  "version": "0.8.0-rc.1",
+  "commit": "9331aa499e3117bb3706264724d8b987e4b268da",
   "path": "plugin/skills",
   "license": "MIT OR Apache-2.0",
   "copyright": [
@@ -19,6 +19,7 @@
     "psart/references/board-math.md",
     "psart/references/dry-media.md",
     "psart/references/paint.md",
+    "psart/references/performance.md",
     "psart/references/styles-and-type.md",
     "pscat/SKILL.md",
     "pscat/references/bands-profile.md",
