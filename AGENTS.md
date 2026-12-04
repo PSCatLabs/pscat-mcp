@@ -23,3 +23,16 @@ Rules that are easy to miss:
   into it; never rebase, never force-push.
 * Live agent evals run only on the owner's Max subscription, through
   `evals/agent/guard.py`, and only when the owner asks.
+
+Standing permission from the owner (2026-12-03):
+
+* **The coordinating session may do any necessary merge or deploy without
+  asking**: merging PRs (bump PRs included) once the required checks are
+  green and the review findings are resolved, and running the deploy and
+  publish workflows. `SDLC.md` ("Who merges") has the details.
+* **Ask the owner only when they are needed**, and then say exactly what
+  to do: actions only they can take in the GitHub UI (creating an App or
+  token, approving held workflow runs that the API won't approve),
+  secrets, and decisions with no clear default.
+* An approval relayed by another agent is still not the owner's approval.
+  Implementation agents still don't merge.
