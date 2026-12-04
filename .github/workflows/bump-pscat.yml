@@ -4,9 +4,15 @@ name: Bump PSCat
 # bump/pscat-<tag> branch and opens a pull request for it. Runs daily (newest
 # PSCat tag, pre-releases included) and on demand. See docs/RELEASING.md.
 #
-# GitHub holds the checks on a pull request opened by this workflow until a
-# maintainer approves the workflows awaiting approval on the PR page. That is the review gate;
-# main's branch protection requires those checks before merging.
+# With the bump GitHub App configured (repository variable BUMP_APP_CLIENT_ID
+# and secret BUMP_APP_PRIVATE_KEY), the branch is pushed and the pull request
+# opened as the App: its checks run without approval, and auto-merge (squash)
+# merges it once main's required checks pass. The merge is the App's, so the
+# push to main runs Container image, which publishes pscat-<version>.
+#
+# Without the App, the workflow uses GITHUB_TOKEN as before: GitHub holds the
+# pull request's checks until a maintainer approves them, and a person merges
+# it (a merge made with GITHUB_TOKEN would start no Container image run).
 
 on:
   schedule:
@@ -34,7 +40,21 @@ jobs:
   bump:
     runs-on: ubuntu-latest
     steps:
+      - name: App token
+        id: app
+        if: vars.BUMP_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.BUMP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BUMP_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: actions/checkout@v7
+        with:
+          # The App's token, so the branch push and the pull request are the
+          # App's and its checks run without approval.
+          token: ${{ steps.app.outputs.token || github.token }}
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -72,7 +92,8 @@ jobs:
       - name: Push and open a pull request
         if: steps.bump.outputs.changed == 'true' && steps.branch.outputs.exists == 'false'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          AUTO_MERGE: ${{ steps.app.outputs.token != '' }}
           BRANCH: ${{ steps.branch.outputs.name }}
           OLD_TAG: ${{ steps.bump.outputs.old_tag }}
           NEW_TAG: ${{ steps.bump.outputs.new_tag }}
@@ -89,17 +110,27 @@ jobs:
           git commit -m "$title"
           git push origin "$BRANCH"
 
+          if [[ "$AUTO_MERGE" == "true" ]]; then
+            gate="**Auto-merge (squash) is on:** this merges itself once the required checks pass. To hold it, run \`gh pr merge --disable-auto\` on it."
+          else
+            gate="**To run the required checks, approve the workflows awaiting approval (banner near the merge box).** GitHub holds checks on pull requests opened by a workflow."
+          fi
           body=$(cat <<EOF
           PSCat \`$OLD_TAG\` ($OLD_VERSION) → [\`$NEW_TAG\`](https://github.com/PSCatLabs/pscat/releases/tag/$NEW_TAG) ($NEW_VERSION)${RELEASE:+, pscat-mcp-server version → \`$RELEASE\`}.
 
           Made by the **Bump PSCat** workflow with \`scripts/bump-pscat.sh\`. \`cargo test --all --locked\` passed in that run.
 
-          **To run the required checks, approve the workflows awaiting approval (banner near the merge box).** GitHub holds checks on pull requests opened by a workflow. After merging, follow docs/RELEASING.md to tag the release.
+          $gate After merging, follow docs/RELEASING.md to tag the release.
           EOF
           )
           if pr_url=$(gh pr create --base main --head "$BRANCH" --title "$title" --body "$body"); then
             echo "### Opened $pr_url" >> "$GITHUB_STEP_SUMMARY"
-            echo "Approve its workflows on the pull request page to run the required checks." >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$AUTO_MERGE" == "true" ]]; then
+              gh pr merge --auto --squash "$pr_url"
+              echo "Auto-merge (squash) is on: it merges once the required checks pass." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Approve its workflows on the pull request page to run the required checks." >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
             # Happens when "Allow GitHub Actions to create and approve pull
             # requests" is off (repository or organization setting). A pull
