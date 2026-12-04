@@ -1,6 +1,6 @@
 {
   "id": "diagram",
-  "title": "Scenario 2: the example flowchart renders and validates; an unsupported operator (execuserobject) is a postscript_error with the offending command",
+  "title": "Scenario 2: the example flowchart renders and validates; a PostScript error (a typecheck in add) is a postscript_error with the offending command and line",
   "origin": "examples/agent-scenarios.md section 2",
   "steps": [
     {
@@ -51,10 +51,10 @@
       }
     },
     {
-      "label": "execuserobject is not implemented",
+      "label": "a type error names the operator and line",
       "tool": "render_postscript",
       "args": {
-        "source": "%!PS\n7 execuserobject\nshowpage\n"
+        "source": "%!PS\n(abc) 3 add\nshowpage\n"
       },
       "result": {
         "is_error": true,
@@ -66,10 +66,10 @@
         "structured": {
           "ok": false,
           "error.code": "postscript_error",
-          "error.postscript.name": "undefined",
+          "error.postscript.name": "typecheck",
           "error.postscript.report": {
             "contains": [
-              "OffendingCommand: execuserobject",
+              "OffendingCommand: add",
               "Line: 2"
             ]
           }
