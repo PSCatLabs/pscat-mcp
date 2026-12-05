@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/PSCatLabs/pscat",
-  "tag": "v0.8.0-rc.1",
-  "version": "0.8.0-rc.1",
-  "commit": "9331aa499e3117bb3706264724d8b987e4b268da",
+  "tag": "v0.8.0",
+  "version": "0.8.0",
+  "commit": "a684c21a4d44d6e4f0463cb53ebbe90b2bc40989",
   "path": "plugin/skills",
   "license": "MIT OR Apache-2.0",
   "copyright": [
