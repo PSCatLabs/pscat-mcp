@@ -994,6 +994,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
+name = "owned_ttf_parser"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "36820e9051aca1014ddc75770aab4d68bc1e9e632f0f5627c4086bc216fb583b"
+dependencies = [
+ "ttf-parser",
+]
+
+[[package]]
 name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1058,13 +1067,14 @@ dependencies = [
 
 [[package]]
 name = "pscat"
-version = "0.7.0"
-source = "git+https://github.com/PSCatLabs/pscat?tag=v0.7.0#51a4b2e5c57e567353ab7643ab4f28b064b72eb6"
+version = "0.8.0"
+source = "git+https://github.com/PSCatLabs/pscat?tag=v0.8.0#a684c21a4d44d6e4f0463cb53ebbe90b2bc40989"
 dependencies = [
  "flate2",
  "libc",
  "libm",
  "memchr",
+ "owned_ttf_parser",
  "ruzstd",
  "serde_json",
  "sha2",
@@ -1076,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "pscat-mcp-server"
-version = "0.1.0-rc.2"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",

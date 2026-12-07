@@ -72,17 +72,30 @@ npm can lag the plugin's CLI (a release candidate is on GitHub, not npm): compar
 pscat --png out.png file.ps            # headless render to PNG
 pscat --svg out.svg file.ps            # vector SVG (one file per page)
 pscat --pdf out.pdf file.ps            # multi-page PDF
+pscat --text-as-paths --pdf out.pdf f.ps  # PDF text as glyph outlines (default: selectable text, embedded fonts)
 pscat --page 500x500 --png out.png f.ps  # canvas in points (default 612x792)
 pscat --dpi 300 --png out.png f.ps     # print resolution (default 72)
 pscat --halftone --png out.png f.ps    # screen like a mono laser printer
 pscat --transparent --png out.png f.ps # no page background
+pscat --meta Generator="Claude Code" --meta Model=<model id> --png out.png f.ps  # say who made it
 generate | pscat --png out.png -       # `-` reads the program from stdin
 ```
+
+**Provenance metadata.** Every PNG, SVG and PDF pscat writes already says `pscat X.Y.Z`
+(PNG `Software` chunk, SVG `<metadata>` and generator comment, PDF `/Producer`), with no timestamp
+or user name. When you are an agent making a file for someone, add what you know with
+`--meta KEY=VALUE` (repeatable; PNG `iTXt`, SVG `<metadata>`, PDF Info), at least
+`--meta Generator="<your harness, e.g. Claude Code>" --meta Model=<your model id>`, so a copy found
+later can be traced. Pass only what you really know: pscat never guesses it, and leave the value out
+rather than invent one. `--no-meta` writes none, the default included; use it only when asked. The
+same flags work on `pscat chalk`, `handwrite`, `typewrite`, `photo-etch` and `sheet`. Over MCP the
+render tools carry just the default (no per-call argument yet). The flags came with the pscat release
+that includes #1071: if your `pscat` answers `unknown option: --meta`, drop them.
 
 Multi-page documents number their pages: `out.png` → `out-001.png`,
 `out-002.png`, … SVG does the same; PDF is naturally multi-page.
 
-**PDF metadata and attachments (`pdfmark`).** With `--pdf` (or `pdf: true` in the browser build), the Distiller `pdfmark` operator works. `[ /Title (T) /Subject (S) /Keywords (k) /DOCINFO pdfmark` sets document info; a key you set wins over `%%Title:`/`%%For:`, `/Producer` stays pscat, and UTF-8 text is fine. To attach a file: `[ /_objdef {f1} /type /stream /OBJ pdfmark  [ {f1} (data) /PUT pdfmark  [ {f1} << /Subtype (text/plain) cvn >> /PUT pdfmark  [ /Name (x.txt) /FS << /Type /Filespec /F (x.txt) /EF << /F {f1} >> >> /EMBED pdfmark`. Write MIME subtypes with `(a/b) cvn` (a `#` in a PS name is literal). Data can be a string, a file opened with `file` (read roots apply; not in the browser build), or inline `currentfile /ASCIIHexDecode filter` data. On PNG/SVG/window output pdfmark only clears to the mark. `/ANN` (links), `/OUT` (bookmarks) and `{Catalog}`/`{ThisPage}` marks are ignored for now. Mark data is capped at 64 MiB per document. (Needs the pscat release that includes PR #1073.)
+**PDF metadata and attachments (`pdfmark`).** With `--pdf` (or `pdf: true` in the browser build), the Distiller `pdfmark` operator works. `[ /Title (T) /Subject (S) /Keywords (k) /DOCINFO pdfmark` sets document info; a key you set wins over `%%Title:`/`%%For:`, `/Producer` stays pscat's own (`pscat X.Y.Z`), and UTF-8 text is fine. To attach a file: `[ /_objdef {f1} /type /stream /OBJ pdfmark  [ {f1} (data) /PUT pdfmark  [ {f1} << /Subtype (text/plain) cvn >> /PUT pdfmark  [ /Name (x.txt) /FS << /Type /Filespec /F (x.txt) /EF << /F {f1} >> >> /EMBED pdfmark`. Write MIME subtypes with `(a/b) cvn` (a `#` in a PS name is literal). Data can be a string, a file opened with `file` (read roots apply; not in the browser build), or inline `currentfile /ASCIIHexDecode filter` data. On PNG/SVG/window output pdfmark only clears to the mark. `/ANN` (links), `/OUT` (bookmarks) and `{Catalog}`/`{ThisPage}` marks are ignored for now. Mark data is capped at 64 MiB per document. (Needs the pscat release that includes PR #1073.)
 
 Page size: `--page` always wins. Without it, a `<< /PageSize [w h] >>
 setpagedevice` in the program sets the page (other page-device keys are
@@ -93,7 +106,8 @@ plain `.ps` file gets 612x792 unless you pass `--bbox`. MCP: leave out
 `width`/`height` for the same rule, `bbox: true` for `--bbox`.
 
 Slow render? `--profile` shows where the time goes and `--bands N` splits it
-over threads: [references/bands-profile.md](references/bands-profile.md).
+over threads; which forms are cheap, and when `kernelimage` and `--bands` pay
+off: [references/bands-profile.md](references/bands-profile.md).
 
 ## Show the result to the user
 
@@ -148,7 +162,7 @@ still writes the partial canvas after an error: useful to see how far a
 program got.
 
 **`--lint`** catches mistakes that don't *error*: a blank page, an
-unbalanced `gsave`/`grestore`, stuff left on the operand/dict stack, a built-in operator name such as `/sub` redefined as a plain value (`[shadowed-operator]`; silence a deliberate one with a `%lint: allow shadowed-operator` comment line).
+unbalanced `gsave`/`grestore`, stuff left on the operand/dict stack, a built-in operator name such as `/sub` redefined as a plain value (`[shadowed-operator]`; silence a deliberate one with a `%lint: allow shadowed-operator` comment line), and UTF-8 text such as `π` or `≠` in a string shown in a font that reads bytes (`[utf8-in-byte-font]`; the fix is a font copy with `/PSCatUnicode true`, see the fonts guide; `%lint: allow utf8-in-byte-font` silences it).
 Findings print to stderr as `pscat: lint: [check] message` (or
 `pscat: lint: clean`); the exit code is unchanged (`--lint-strict` makes
 findings fail). A run that errored prints `pscat: lint: [run-error]`.
@@ -194,7 +208,11 @@ render. Two cases:
 With the pack installed the real face is used and nothing changes. The Type
 3 program faces load from the built-in library anywhere:
 `(lib/fonts/neon.ps) run` (/Neon, /Marquee, /Constellation, /Lapidary,
-/Circuitry, /Stitchwork, /Confetti).
+/Circuitry, /Stitchwork, /Confetti), and the retro bitmap faces in the caller's
+colour: /Phosphor and /Phosphor-Scan (terminal, `phosphor.ps`), /Pinpoint-Draft,
+/Pinpoint-NLQ and the sparser /Pinpoint-Sparse (dot matrix, `pinpoint.ps`), /Diode7 and /Diode5 (LED,
+`diode7.ps`, `diode5.ps`); `pscat fonts list` names each but /Pinpoint-Sparse
+with its `run` line.
 
 **Your own font files** (`.ttf`, `.otf`, `.ttc`) need no pack: put one in a
 subdirectory of `fonts/catalog/` in the current directory, `$PSCAT_HOME`, the
@@ -207,6 +225,13 @@ command-line counterpart of the browser build's `renderer.addFont(name, bytes)`.
 `pscat --capabilities` prints the machine-readable inventory of what this build
 has (fonts, palettes, templates, procedures, native operators) as JSON; prefer
 it over guessing a name from prose, this file included.
+
+The whole inventory is over 300,000 characters, which an MCP client may cut
+short. `pscat --capabilities --brief` lists names with one-line descriptions;
+`--name N` (repeatable), `--kind K` (`font`, `type3_face`, `palette`,
+`template`, `procedure`, `operator`, `dial`) and `--source FILE` (`paintkit`,
+`systemdict`) pick entries, in full unless `--brief`. The MCP tool
+`describe_art_capabilities` takes the same as `names`, `kind`, `source` and `brief`.
 
 ## Where `(lib/...) run` finds a file
 
@@ -226,8 +251,22 @@ the per-user data directory, so a library installed there works over MCP too;
 another directory needs the server's `--allow-read` (see
 [references/mcp.md](references/mcp.md)). The full list:
 [Where pscat finds its files](https://github.com/PSCatLabs/pscat/blob/main/docs/guides/getting-started.md#where-pscat-finds-its-files).
-A program cannot ask for the name of the file it is running, so a library that
-loads sibling files needs its directory passed in.
+
+**Install a library of your own** with `pscat lib install DIR [--name NAME]`: it
+copies DIR's files to `lib/NAME/` in the per-user data directory (in
+`$PSCAT_HOME` if that is set; the command prints where), and
+`(lib/NAME/x.ps) run` then works from any directory, in the CLI and over MCP.
+`pscat lib list` shows what is installed, `pscat lib remove NAME` uninstalls a
+package (a directory the command did not make needs `--force`). Running install
+again replaces the package
+(files DIR no longer has are removed). NAME may not match a built-in library
+(`artkit`, `qr`, ...), so an install cannot shadow one. `currentfilename`
+(`- currentfilename string`, a pscat extension: not in Ghostscript, probe with
+`systemdict /currentfilename known`) returns the name the running file was
+loaded by, so a library can load siblings: read it at the file's top level
+(`/mydir currentfilename dirname def`, with your own `dirname`), because a
+procedure called later reports its caller's file. It is `undefined` for `-e`,
+stdin and the main program of an MCP call.
 
 ## QR codes (lib/qr.ps)
 
@@ -263,9 +302,10 @@ Each line says when to open which reference file in `references/`.
 - **Seed or parameter sweeps, contact sheets, labelled review sheets** comparing
   files or sizes (`pscat sheet`, `review_sheet`):
   [references/sheets.md](references/sheets.md).
-- **A slow render** (`--profile`, `--bands`):
+- **A slow render, or performance** (measuring, cheap forms, `kernelimage`, `--profile`, `--bands`):
   [references/bands-profile.md](references/bands-profile.md).
 - **pscat-only operators and small tools**: `setalpha` / `setblendmode`,
+  `begingroup` / `endgroup` (fade a whole drawing as one),
   native noise (`gnoise2`, `fbm2`, ...), `writereals` / `readreals` for big
   arrays, `pscat photo-etch` (photo to engraving), the live window (`pscat
   file.ps`, `-i`, `--spool`), the `--capabilities` inventory:

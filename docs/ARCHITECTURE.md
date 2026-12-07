@@ -788,7 +788,16 @@ change. An empty or missing `guide/skills/` fails the build.
   passes one whitespace-separated token per argument. Each argument is
   checked: only declared names, at most `PSCAT_MCP_MAX_PROMPT_ARGUMENT_BYTES` (8 KiB), and `format`, `kind`, `seed`
   and `palette` from fixed sets or shapes. One document per prompt keeps a
-  reply under 24 KB; `pscat` and `psart` together would be about 29 KB.
+  reply small; `pscat` and `psart` together would be about 43 KB.
+* Size: a served document (note and text) is at most
+  `PSCAT_MCP_MAX_GUIDE_BYTES` (default 128 KiB, at least 8 KiB). A longer
+  one is cut at a line, an open code fence is closed, and a notice links to
+  the file at the pinned commit on GitHub. This is not the 24 KB tool-result
+  guidance: guide documents are fetched on request and PSCat sizes them for
+  its own plugin, which loads them whole (PSCat 0.7.1's `pscat/SKILL.md` is
+  about 24 KB served). The default is a ceiling against a runaway file;
+  `tests/guide.rs` fails if any vendored document is cut at it, so a PSCat
+  bump cannot ship a cut guide unnoticed.
 * Errors are JSON-RPC errors, not tool results: an unknown URI is `-32002`
   (resource not found, with `data.uri`; rmcp sends `-32602` instead to a
   2026-07-28 client, which is what that version specifies); an unknown prompt, an unknown

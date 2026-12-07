@@ -1080,10 +1080,20 @@ async fn a_failed_upload_is_an_error_for_url_and_inline_for_both_and_auto() {
 async fn the_quota_refuses_url_and_both_alike() {
     let fake = fake_google().await;
     let config = gcs_config(&fake);
+    let args = |delivery: &str| json!({"source": "0 0 1 1 rectfill", "width": 20, "height": 20, "delivery": delivery});
+    // One render's charge, measured, since PSCat's PNG size (its metadata)
+    // changes between releases.
+    let measure = connect(service(config.clone())).await;
+    let r = call(&measure, "render_postscript", args("inline")).await;
+    let png = base64::engine::general_purpose::STANDARD
+        .decode(blocks_of(&r, "image")[0]["data"].as_str().unwrap())
+        .unwrap();
+    let one = pscat_mcp::artifacts::RENDER_CHARGE_BYTES + png.len();
     // A store with a small quota (the config check would want room for one
-    // largest output): room for one small render.
+    // largest output): room for one such render, not two.
+    let quota = one + one / 2;
     let settings = GcsSettings {
-        quota: 1500,
+        quota,
         ..pscat_mcp::gcs::GcsSettings::from_config(&config).unwrap()
     };
     let store = Arc::new(GcsArtifactStore::new(settings, Arc::new(SystemTime::now)).unwrap());
@@ -1092,7 +1102,6 @@ async fn the_quota_refuses_url_and_both_alike() {
         .expect("one owner")
         .with_artifact_store(config, store);
     let client = connect(Arc::new(svc)).await;
-    let args = |delivery: &str| json!({"source": "0 0 1 1 rectfill", "width": 20, "height": 20, "delivery": delivery});
     let r = call(&client, "render_postscript", args("url")).await;
     assert_eq!(r["isError"], false, "{r}");
     for delivery in ["url", "both"] {
@@ -1101,7 +1110,7 @@ async fn the_quota_refuses_url_and_both_alike() {
         let err = &r["structuredContent"]["error"];
         assert_eq!(err["code"], "results_budget_exceeded");
         assert_eq!(err["input"]["code"], "artifact_quota_bytes");
-        assert_eq!(err["input"]["limit_bytes"], 1500);
+        assert_eq!(err["input"]["limit_bytes"], quota);
     }
     assert_eq!(fake.uploads().len(), 1);
 }

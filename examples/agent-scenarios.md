@@ -131,12 +131,12 @@ and fix any reported error before rendering.
 - A PNG `image` block, 360×420 (or whatever size the agent chose), showing
   five nodes in a column, a side "Structured error" box on the "no" branch,
   arrows between them, and legible labels.
-- If the first attempt raises a PostScript error (for example an operator
-  PSCat does not implement, such as `execuserobject`), the result is
+- If the first attempt raises a PostScript error (for example a typecheck,
+  such as `(abc) 3 add`), the result is
   `isError: true`, `structuredContent.error.code == "postscript_error"`, and
-  `error.postscript = {"name": "undefined", "report": "%%[ Error: undefined; OffendingCommand: execuserobject; Line: N ]%%"}`.
+  `error.postscript = {"name": "typecheck", "report": "%%[ Error: typecheck; OffendingCommand: add; Line: N ]%%"}`.
   The agent should read the offending command and line, rewrite that part
-  (for a user object, inline the procedure it names), and render again without asking the user.
+  and render again without asking the user.
 
 ---
 

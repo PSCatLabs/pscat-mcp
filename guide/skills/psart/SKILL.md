@@ -24,7 +24,10 @@ exact layer). [When to use pscat](https://github.com/PSCatLabs/pscat/blob/main/d
 
 1. Write the piece as a `.ps` file (start from the sketch at the end).
 2. `pscat --page WxH --png out.png piece.ps` — then **look at the
-   PNG**. Really look: composition, color, balance, whether the idea
+   PNG**. (Every file says `pscat X.Y.Z` in its metadata. For a piece you
+   will hand over, also pass `--meta Generator="<your harness>" --meta
+   Model=<your model id>` when you know them (drop them if your `pscat` says
+   `unknown option: --meta`); see the `pscat` skill's "Provenance metadata".) Really look: composition, color, balance, whether the idea
    reads. (Over MCP: `render_postscript` returns the PNG inline.)
    Looking is not showing: that preview is visible to you, not to the user, and
    a picture inside a tool call usually does not reach them. When they asked to see the piece, save the PNG and the `.ps`, and put
@@ -39,7 +42,9 @@ exact layer). [When to use pscat](https://github.com/PSCatLabs/pscat/blob/main/d
    `pscat sheet`, or `review_sheet` over MCP (see the `pscat` skill's
    `references/sheets.md`). A seed
    sweep with `seed=7` under each cell, wrapped at a width you choose:
-   `pscat sheet --sweep-seed 1:12 --cols 4 --page WxH --dpi 36 piece.ps`.
+   `pscat sheet --sweep-seed 1:12 --cols 4 --page WxH --dpi 36 piece.ps`;
+   over MCP, `review_sheet` takes the same as `sweep: {"seed": [1, 2, 3]}`
+   on an entry and `cols: 4`.
 4. Optional, if Ghostscript is installed: `gs` is the behavioural
    oracle, but it cannot find `lib/` on its own (pscat's copy is inside
    the binary), so this check needs a pscat checkout:
@@ -50,6 +55,12 @@ This file is a hand-written tour and can drift. `pscat --capabilities`
 of every font, Type 3 face, palette, template and major procedure this
 build has, with each paintkit parameter's unit; prefer it over guessing a
 name from prose.
+
+The whole inventory is over 300,000 characters, which an MCP client may cut
+short. Narrow it: `describe_art_capabilities` with `kind`, `source` or `names`,
+and `brief: true` for names and one-line descriptions (CLI:
+`pscat --capabilities --name pkwash`, `--kind palette`, `--source paintkit`,
+`--brief`). `names: ["pkwash"]` returns that entry's full parameter table.
 
 ## The toolkit (`(lib/artkit.ps) run`)
 
@@ -156,6 +167,7 @@ needs.
 | Chalkboards, crayon drawings, charcoal and hatching | `lib/drykit.ps`, `drychalk`, `drycrayon`, `drycharcoal` | [references/dry-media.md](references/dry-media.md) |
 | Formulas on a board (TeX subset, aligned derivations, braces) | `lib/mathkit.ps` | [references/board-math.md](references/board-math.md) |
 | Steampunk, psychedelic, sci-fi or cartoon motifs; Type 3 faces; the typewriter; a "released document" | `lib/styles/`, `lib/fonts/`, `lib/typewriter.ps`, `lib/released.ps` | [references/styles-and-type.md](references/styles-and-type.md) |
+| A slow piece, or one with thousands of marks, per-pixel work or animation: what costs, `bind`, `kernelimage`, `--bands`, measuring | (any) | [references/performance.md](references/performance.md) |
 
 Also in the library, documented in each file's header and in
 `--capabilities`: `surfacekit` (paper, canvas, print surfaces),
@@ -182,7 +194,11 @@ Also in the library, documented in each file's header and in
   set in the face you meant, so check `--fonts`.
 - Type 3 program faces load from the library anywhere:
   `(lib/fonts/neon.ps) run` — /Neon, /Marquee, /Constellation,
-  /Lapidary, /Circuitry, /Stitchwork, /Confetti.
+  /Lapidary, /Circuitry, /Stitchwork, /Confetti; and the retro bitmap
+  faces, drawn in the current colour: /Phosphor, /Phosphor-Scan
+  (`phosphor.ps`), /Pinpoint-Draft, /Pinpoint-NLQ, /Pinpoint-Sparse
+  (`pinpoint.ps`),
+  /Diode7, /Diode5 (`diode7.ps`, `diode5.ps`).
 - Text as geometry: `(word) true charpath` then fill/stroke/clip it, or
   walk it with `alongpath`.
 - Pair the built-in faces on purpose: a Palatino-Italic title over

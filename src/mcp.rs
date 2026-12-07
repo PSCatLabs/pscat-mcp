@@ -1141,6 +1141,7 @@ impl PscatMcp {
             render_timeout_ms: limits.render_timeout_ms,
             job_timeout_ms: jobs.enabled().then_some(jobs.config().job_timeout_ms),
             max_prompt_argument_bytes: limits.max_prompt_argument_bytes,
+            max_guide_bytes: limits.max_guide_bytes,
             // Known now only when no pack directory is configured; otherwise
             // `guide()` reads the installed packs from the catalog first.
             artifact_links_ttl_secs: service.artifacts().map(|a| a.ttl().as_secs()),

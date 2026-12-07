@@ -25,8 +25,6 @@ mod common;
 type Client = RunningService<RoleClient, ()>;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
-/// The response-size guidance for anything one request returns.
-const MAX_REPLY_BYTES: usize = 24 * 1024;
 /// The prompts the server offers.
 const PROMPTS: &[&str] = &["chart", "diagram", "generative_art"];
 
@@ -243,13 +241,6 @@ async fn lists_and_reads_every_guide_document() {
             .read_resource(ReadResourceRequestParams::new(r.uri.clone()))
             .await
             .unwrap_or_else(|e| panic!("read {}: {e}", r.uri));
-        let raw = serde_json::to_string(&read).unwrap();
-        assert!(
-            raw.len() <= MAX_REPLY_BYTES,
-            "{} is {} bytes",
-            r.uri,
-            raw.len()
-        );
         assert_eq!(read.contents.len(), 1, "{}", r.uri);
         let ResourceContents::TextResourceContents {
             uri,
@@ -263,6 +254,14 @@ async fn lists_and_reads_every_guide_document() {
         assert_eq!(uri, &r.uri);
         assert_eq!(mime_type.as_deref(), Some("text/markdown"));
         assert_eq!(r.size, Some(text.len() as u64), "{}", r.uri);
+        // Within the default PSCAT_MCP_MAX_GUIDE_BYTES and, by the verbatim
+        // check below, not cut: a PSCat bump whose guide outgrows it fails here.
+        assert!(
+            text.len() <= guide::MAX_GUIDE_BYTES,
+            "{} is {} bytes, over PSCAT_MCP_MAX_GUIDE_BYTES",
+            r.uri,
+            text.len()
+        );
 
         // The server's note, then PSCat's text unchanged.
         let path = r.uri.strip_prefix("pscat://guide/").unwrap();
@@ -414,12 +413,6 @@ async fn lists_and_gets_prompts() {
             .get_prompt(params)
             .await
             .unwrap_or_else(|e| panic!("{name} {args}: {e}"));
-        let raw = serde_json::to_string(&got).unwrap();
-        assert!(
-            raw.len() <= MAX_REPLY_BYTES,
-            "{name} is {} bytes",
-            raw.len()
-        );
         assert_eq!(got.messages.len(), 1);
         let text = &got.messages[0].content.as_text().expect("text").text;
         for n in needles {
