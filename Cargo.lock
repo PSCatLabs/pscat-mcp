@@ -1067,8 +1067,8 @@ dependencies = [
 
 [[package]]
 name = "pscat"
-version = "0.8.0-rc.1"
-source = "git+https://github.com/PSCatLabs/pscat?tag=v0.8.0-rc.1#9331aa499e3117bb3706264724d8b987e4b268da"
+version = "0.8.0"
+source = "git+https://github.com/PSCatLabs/pscat?tag=v0.8.0#a684c21a4d44d6e4f0463cb53ebbe90b2bc40989"
 dependencies = [
  "flate2",
  "libc",
@@ -1086,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "pscat-mcp-server"
-version = "0.1.0-rc.2"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
