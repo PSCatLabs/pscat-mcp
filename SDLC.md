@@ -99,7 +99,6 @@ the session you are in; never copy another session's.
 * these status checks are required, by their exact names:
   * `fmt + clippy`
   * `test (ubuntu-latest)`
-  * `test (macos-latest)`
   * `MSRV (rust-version in Cargo.toml)`
   * `image`
 * linear history is required;

@@ -38,10 +38,12 @@ jobs:
 
   test:
     name: test (${{ matrix.os }})
+    # Linux only: the server ships and deploys as the Linux image. The matrix
+    # stays so the required check keeps its name, `test (ubuntu-latest)`.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
