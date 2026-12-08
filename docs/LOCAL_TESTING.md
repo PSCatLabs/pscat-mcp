@@ -795,7 +795,7 @@ maps `IMAGE` onto it. `IMAGE` itself is deliberately not read, because
 
 The runner is Rust, not a script, because the issue asks for the rmcp client
 and a Rust test needs nothing the required checks do not already have:
-`test (ubuntu-latest)`, `test (macos-latest)` and the MSRV job build and run
+`test (ubuntu-latest)` and the MSRV job build and run
 it. The scenarios are data, so a new case is a JSON file, not Rust.
 
 ### Scenarios

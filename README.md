@@ -1279,7 +1279,7 @@ GitHub Actions runs these on every pull request and push to `main`:
 
 * `.github/workflows/ci.yml`:
   * fmt and clippy;
-  * the test suite on Linux and macOS;
+  * the test suite on Linux (the server is Linux-only; macOS isn't tested in CI);
   * a `cargo check` with the minimum Rust version in `Cargo.toml`;
   * the agent evals' offline unit tests (no model);
   * the offline unit tests of the server evals' recorder;
